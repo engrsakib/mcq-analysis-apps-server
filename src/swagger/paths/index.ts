@@ -18,6 +18,8 @@ import {
 } from "./content.paths";
 import { searchPaths } from "./search.paths";
 import { activityPaths } from "./activity.paths";
+import { publicStatsPaths } from "./public-stats.paths";
+import { studyRoomPaths } from "./study-room.paths";
 
 export const apiPaths = {
   ...adminPaths,
@@ -37,4 +39,6 @@ export const apiPaths = {
   ...notificationPaths,
   ...searchPaths,
   ...activityPaths,
+  ...publicStatsPaths,
+  ...studyRoomPaths,
 };

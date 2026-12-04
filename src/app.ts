@@ -12,6 +12,7 @@ import { initWorker } from "./events/Worker";
 import { setupSwagger } from "./swagger";
 import { requestContextMiddleware } from "./middlewares/requestContext";
 import { getHealthData } from "./lib/health/getHealthData";
+import { StudyRoomWebhookRoutes } from "./modules/study-room/study-room.webhook.router";
 
 dotenv.config();
 
@@ -36,6 +37,12 @@ app.use(cookieParser());
 app.use(
   "/api/v1/webhooks/steadfast",
   express.json({ type: "application/json" })
+);
+
+app.use(
+  "/api/v1/webhooks",
+  express.text({ type: "*/*" }),
+  StudyRoomWebhookRoutes
 );
 
 app.use(

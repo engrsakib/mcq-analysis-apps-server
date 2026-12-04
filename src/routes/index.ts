@@ -21,6 +21,8 @@ import { NotificationRoutes } from "@/modules/notification/notification.routes";
 import { AnnouncementRoutes } from "@/modules/announcement/announcement.router";
 import { SearchRoutes } from "@/modules/search/search.router";
 import { DashboardRoutes } from "@/modules/dashboard/dashboard.router";
+import { PublicStatsRoutes } from "@/modules/public-stats/public-stats.router";
+import { StudyRoomRoutes } from "@/modules/study-room/study-room.router";
 import { SmsRoutes } from "@/modules/sms/sms.router";
 import { ActivityRoutes } from "@/modules/activity/activity.router";
 const router = Router();
@@ -109,6 +111,14 @@ const moduleRoutes = [
   {
     path: "/dashboard",
     route: DashboardRoutes,
+  },
+  {
+    path: "/public",
+    route: PublicStatsRoutes,
+  },
+  {
+    path: "/study-room",
+    route: StudyRoomRoutes,
   },
   {
     path: "/sms",

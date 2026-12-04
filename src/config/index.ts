@@ -73,4 +73,17 @@ export const envConfig = {
     api_key: process.env.CLOUDINARY_API_KEY as string,
     api_secret: process.env.CLOUDINARY_API_SECRET as string,
   },
+  livekit: {
+    api_key: process.env.LIVEKIT_API_KEY as string,
+    api_secret: process.env.LIVEKIT_API_SECRET as string,
+    internal_url: process.env.LIVEKIT_INTERNAL_URL || "ws://127.0.0.1:7880",
+    public_url: process.env.LIVEKIT_PUBLIC_URL || "ws://localhost:7880",
+    webhook_api_key: process.env.LIVEKIT_WEBHOOK_API_KEY as string,
+  },
+  studyRoom: {
+    max_capacity: Number(process.env.STUDY_ROOM_MAX_CAPACITY || 20),
+    default_capacity: Number(process.env.STUDY_ROOM_DEFAULT_CAPACITY || 10),
+    admission_ttl_sec: Number(process.env.STUDY_ROOM_ADMISSION_TTL_SEC || 90),
+    token_ttl_sec: Number(process.env.STUDY_ROOM_TOKEN_TTL_SEC || 600),
+  },
 };

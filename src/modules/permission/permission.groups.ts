@@ -10,6 +10,7 @@ export const PERMISSION_GROUP_KEYS = {
   SMS: "SMS",
   STAFF: "STAFF",
   OTHER: "OTHER",
+  STUDY_ROOM: "STUDY_ROOM",
 } as const;
 
 export type PermissionGroupKey =
@@ -67,6 +68,13 @@ export const PERMISSION_GROUPS: Record<PermissionGroupKey, PermissionEnum[]> = {
     PermissionEnum.MANAGE_PERMISSIONS,
     PermissionEnum.VIEW_ACTIVITY,
   ],
+  [PERMISSION_GROUP_KEYS.STUDY_ROOM]: [
+    PermissionEnum.CREATE_STUDY_ROOM,
+    PermissionEnum.VIEW_STUDY_ROOM,
+    PermissionEnum.UPDATE_STUDY_ROOM,
+    PermissionEnum.DELETE_STUDY_ROOM,
+    PermissionEnum.MANAGE_STUDY_ROOM,
+  ],
 };
 
 export const PERMISSION_GROUP_LABELS: Record<PermissionGroupKey, string> = {
@@ -79,6 +87,7 @@ export const PERMISSION_GROUP_LABELS: Record<PermissionGroupKey, string> = {
   [PERMISSION_GROUP_KEYS.SMS]: "SMS",
   [PERMISSION_GROUP_KEYS.STAFF]: "Staff",
   [PERMISSION_GROUP_KEYS.OTHER]: "Other Permissions",
+  [PERMISSION_GROUP_KEYS.STUDY_ROOM]: "Study Room",
 };
 
 export const PERMISSION_GROUP_ICONS: Record<PermissionGroupKey, string> = {
@@ -91,6 +100,7 @@ export const PERMISSION_GROUP_ICONS: Record<PermissionGroupKey, string> = {
   [PERMISSION_GROUP_KEYS.SMS]: "💬",
   [PERMISSION_GROUP_KEYS.STAFF]: "👥",
   [PERMISSION_GROUP_KEYS.OTHER]: "⚙️",
+  [PERMISSION_GROUP_KEYS.STUDY_ROOM]: "🎙️",
 };
 
 export const PERMISSION_LABELS: Record<PermissionEnum, string> = {
@@ -127,4 +137,9 @@ export const PERMISSION_LABELS: Record<PermissionEnum, string> = {
   [PermissionEnum.DELETE_STAFF]: "Delete Staff",
   [PermissionEnum.MANAGE_PERMISSIONS]: "Manage Permissions",
   [PermissionEnum.VIEW_ACTIVITY]: "View Activity",
+  [PermissionEnum.CREATE_STUDY_ROOM]: "Create Study Room",
+  [PermissionEnum.VIEW_STUDY_ROOM]: "View Study Room",
+  [PermissionEnum.UPDATE_STUDY_ROOM]: "Update Study Room",
+  [PermissionEnum.DELETE_STUDY_ROOM]: "Delete Study Room",
+  [PermissionEnum.MANAGE_STUDY_ROOM]: "Manage Study Room",
 };

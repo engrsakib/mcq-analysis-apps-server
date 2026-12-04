@@ -6,6 +6,8 @@ import { connectRedis } from "./config/redis";
 import { initExamScheduler } from "./modules/exam/examScheduler.service";
 import { initPermissionScheduler } from "./modules/permission/permissionScheduler.service";
 import { PermissionService } from "./modules/permission/permission.service";
+import { initStudyRoomScheduler } from "./modules/study-room/study-room.scheduler.service";
+import { initStudyRoomSocket } from "./modules/study-room/study-room.socket";
 
 process.on("uncaughtException", (error) => {
   console.error(`Uncaught Exception: ${error.message}`, { stack: error.stack });
@@ -72,9 +74,19 @@ async function main() {
   }
 
   try {
+    await initStudyRoomScheduler();
+  } catch (error: any) {
+    console.error(
+      `Study room scheduler boot initialization failed: ${error?.message}`,
+      { stack: error?.stack }
+    );
+  }
+
+  try {
     server = app.listen(port, () => {
       console.info(`🚀 Application is running on port ${port}`);
     });
+    initStudyRoomSocket(server);
   } catch (error: any) {
     console.error(`❌ Failed to bind HTTP server: ${error.message}`, {
       stack: error.stack,

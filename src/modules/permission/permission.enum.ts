@@ -42,6 +42,12 @@ export enum PermissionEnum {
   SEND_SMS = "send_sms",
 
   VIEW_ACTIVITY = "view_activity",
+
+  CREATE_STUDY_ROOM = "create_study_room",
+  VIEW_STUDY_ROOM = "view_study_room",
+  UPDATE_STUDY_ROOM = "update_study_room",
+  DELETE_STUDY_ROOM = "delete_study_room",
+  MANAGE_STUDY_ROOM = "manage_study_room",
 }
 
 export enum PermissionGroup {

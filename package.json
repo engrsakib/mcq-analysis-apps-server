@@ -27,12 +27,18 @@
     "docker:start": "docker-compose up -d",
     "docker:stop": "docker-compose down",
     "migrate:mongodb-to-docker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/migrate-mongodb-to-docker.ps1",
+    "vps:deploy-mongo": "node scripts/vps-deploy-mongo.mjs",
+    "vps:verify": "node scripts/vps-verify.mjs",
     "checkly:test": "checkly test --config src/checkly.config.ts",
     "checkly:deploy": "checkly deploy --config src/checkly.config.ts",
     "migrate:question-topics": "ts-node -r tsconfig-paths/register src/scripts/backfill-question-category.ts",
+    "seed:admin": "ts-node -r tsconfig-paths/register src/scripts/seed-admin.ts",
     "firebase:sync": "node scripts/sync-firebase-env.mjs",
     "firebase:verify": "node scripts/verify-firebase-env.mjs",
-    "test:campaign-utils": "ts-node -r tsconfig-paths/register src/scripts/test-notification-campaign-utils.ts"
+    "test:campaign-utils": "ts-node -r tsconfig-paths/register src/scripts/test-notification-campaign-utils.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:study-room-load": "ts-node -r tsconfig-paths/register scripts/study-room-load-test.ts"
   },
   "lint-staged": {
     "*.ts": [
@@ -45,6 +51,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.864.0",
+    "@socket.io/redis-adapter": "^8.3.0",
     "axios": "^1.6.8",
     "bcrypt": "^6.0.0",
     "bullmq": "^5.74.1",
@@ -61,6 +68,7 @@
     "http-status": "^2.1.0",
     "ioredis": "^5.10.1",
     "jsonwebtoken": "^9.0.2",
+    "livekit-server-sdk": "^2.19.2",
     "luxon": "^3.7.1",
     "mongoose": "^8.2.1",
     "morgan": "^1.10.1",
@@ -69,6 +77,7 @@
     "nodemailer": "^6.9.12",
     "p-limit": "^7.2.0",
     "slugify": "^1.6.6",
+    "socket.io": "^4.8.4",
     "swagger-ui-express": "^5.0.1",
     "tsconfig-paths": "^4.2.0",
     "uuid": "^11.1.0",
@@ -100,6 +109,9 @@
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",
     "tsc-alias": "^1.8.16",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4",
+    "ioredis-mock": "^8.9.0",
+    "livekit-client": "^2.23.0"
   }
 }

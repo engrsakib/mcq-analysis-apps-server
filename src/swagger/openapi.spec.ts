@@ -65,6 +65,11 @@ export const openApiSpec = {
       description:
         "Global search across exams, books, YouTube, study plans, and guidelines",
     },
+    {
+      name: "Public",
+      description:
+        "Unauthenticated endpoints for public site and documentation",
+    },
   ],
   paths: {
     ...healthPaths,
