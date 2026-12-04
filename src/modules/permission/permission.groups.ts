@@ -3,6 +3,7 @@ import { PermissionEnum } from "./permission.enum";
 export const PERMISSION_GROUP_KEYS = {
   STUDENT: "STUDENT",
   EXAM: "EXAM",
+  EXAM_TYPE: "EXAM_TYPE",
   QUESTION: "QUESTION",
   BOOK: "BOOK",
   GUIDELINE: "GUIDELINE",
@@ -28,6 +29,12 @@ export const PERMISSION_GROUPS: Record<PermissionGroupKey, PermissionEnum[]> = {
     PermissionEnum.VIEW_EXAM,
     PermissionEnum.UPDATE_EXAM,
     PermissionEnum.DELETE_EXAM,
+  ],
+  [PERMISSION_GROUP_KEYS.EXAM_TYPE]: [
+    PermissionEnum.CREATE_EXAM_TYPE,
+    PermissionEnum.VIEW_EXAM_TYPE,
+    PermissionEnum.UPDATE_EXAM_TYPE,
+    PermissionEnum.DELETE_EXAM_TYPE,
   ],
   [PERMISSION_GROUP_KEYS.QUESTION]: [
     PermissionEnum.CREATE_QUESTION,
@@ -80,6 +87,7 @@ export const PERMISSION_GROUPS: Record<PermissionGroupKey, PermissionEnum[]> = {
 export const PERMISSION_GROUP_LABELS: Record<PermissionGroupKey, string> = {
   [PERMISSION_GROUP_KEYS.STUDENT]: "Student",
   [PERMISSION_GROUP_KEYS.EXAM]: "Exam",
+  [PERMISSION_GROUP_KEYS.EXAM_TYPE]: "Exam Type",
   [PERMISSION_GROUP_KEYS.QUESTION]: "Question",
   [PERMISSION_GROUP_KEYS.BOOK]: "Book",
   [PERMISSION_GROUP_KEYS.GUIDELINE]: "Guideline",
@@ -93,6 +101,7 @@ export const PERMISSION_GROUP_LABELS: Record<PermissionGroupKey, string> = {
 export const PERMISSION_GROUP_ICONS: Record<PermissionGroupKey, string> = {
   [PERMISSION_GROUP_KEYS.STUDENT]: "👨‍🎓",
   [PERMISSION_GROUP_KEYS.EXAM]: "📝",
+  [PERMISSION_GROUP_KEYS.EXAM_TYPE]: "🏷️",
   [PERMISSION_GROUP_KEYS.QUESTION]: "❓",
   [PERMISSION_GROUP_KEYS.BOOK]: "📚",
   [PERMISSION_GROUP_KEYS.GUIDELINE]: "📋",
@@ -112,6 +121,10 @@ export const PERMISSION_LABELS: Record<PermissionEnum, string> = {
   [PermissionEnum.VIEW_EXAM]: "View Exam",
   [PermissionEnum.UPDATE_EXAM]: "Update Exam",
   [PermissionEnum.DELETE_EXAM]: "Delete Exam",
+  [PermissionEnum.CREATE_EXAM_TYPE]: "Create Exam Type",
+  [PermissionEnum.VIEW_EXAM_TYPE]: "View Exam Type",
+  [PermissionEnum.UPDATE_EXAM_TYPE]: "Update Exam Type",
+  [PermissionEnum.DELETE_EXAM_TYPE]: "Delete Exam Type",
   [PermissionEnum.CREATE_QUESTION]: "Create Question",
   [PermissionEnum.VIEW_QUESTION]: "View Question",
   [PermissionEnum.UPDATE_QUESTION]: "Update Question",

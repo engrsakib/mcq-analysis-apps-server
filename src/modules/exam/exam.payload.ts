@@ -26,6 +26,7 @@ export function resolveExamSubject(value: unknown): ExamSubject {
 
 const CREATE_EXAM_FIELDS = [
   "exam_name",
+  "exam_type_id",
   "subject",
   "exam_date_time",
   "duration_minutes",
@@ -36,6 +37,7 @@ const CREATE_EXAM_FIELDS = [
 
 const UPDATE_EXAM_FIELDS = [
   "exam_name",
+  "exam_type_id",
   "subject",
   "exam_date_time",
   "duration_minutes",

@@ -27,6 +27,44 @@ import {
   SUBJECTIVE_EXAM_SUBJECTS,
 } from "./exam.constants";
 import { pickExamCreatePayload, pickExamUpdatePayload } from "./exam.payload";
+import { ExamTypeModel } from "@/modules/exam-type/exam-type.model";
+
+const LEGACY_EXAM_TYPE = {
+  id: null,
+  name: "বিসিএস প্রিলিমিনারি",
+  slug: "bcs-preliminary",
+  is_fallback: true,
+};
+
+function mapExamType<T>(exam: T): T {
+  if (!exam || typeof exam !== "object") return exam;
+  const record = exam as Record<string, any>;
+  const populated = record.exam_type_id;
+  record.exam_type = populated?._id
+    ? {
+        id: String(populated._id),
+        name: populated.name,
+        slug: populated.slug,
+        is_active: populated.is_active,
+        is_fallback: false,
+      }
+    : LEGACY_EXAM_TYPE;
+  return record as T;
+}
+
+async function validateExamTypeId(value: unknown) {
+  if (value == null || value === "") return null;
+  const type = await ExamTypeModel.findOne({ _id: value, is_active: true })
+    .select("_id")
+    .lean();
+  if (!type) {
+    throw new ApiError(
+      HttpStatusCode.BAD_REQUEST,
+      "Invalid or inactive exam type"
+    );
+  }
+  return type._id;
+}
 
 // Exams are addressable by either their Mongo _id or their numeric exam_number,
 // so callers may pass whichever identifier they have at hand.
@@ -94,6 +132,9 @@ class Service {
     try {
       const examNumber = await allocateNextExamNumber();
       const normalizedPayload = pickExamCreatePayload(payload);
+      normalizedPayload.exam_type_id = await validateExamTypeId(
+        normalizedPayload.exam_type_id
+      );
 
       const examData = {
         ...normalizedPayload,
@@ -149,10 +190,17 @@ class Service {
       searchCondition.is_completed = false;
     }
 
+    if (query.exam_type_id) {
+      searchCondition.exam_type_id = await validateExamTypeId(
+        query.exam_type_id
+      );
+    }
+
     const exams = await ExamModel.find(searchCondition)
       .skip(skip)
       .limit(limit)
       .select("-questions")
+      .populate("exam_type_id", "name slug is_active")
       .sort({ exam_date_time: -1, exam_number: -1 });
 
     const total = await ExamModel.countDocuments(searchCondition);
@@ -164,7 +212,7 @@ class Service {
         total,
         totalPage: Math.ceil(total / limit),
       },
-      data: exams,
+      data: exams.map(mapExamType),
     };
   }
 
@@ -194,6 +242,7 @@ class Service {
       .skip(skip)
       .limit(limit)
       .select("-questions")
+      .populate("exam_type_id", "name slug is_active")
       .sort({ exam_date_time: -1, exam_number: -1 });
 
     const total = await ExamModel.countDocuments(searchCondition);
@@ -205,7 +254,7 @@ class Service {
         total,
         totalPage: Math.ceil(total / limit),
       },
-      data: mapExamsWithBangladeshDateTime(exams),
+      data: mapExamsWithBangladeshDateTime(exams).map(mapExamType),
     };
   }
 
@@ -254,6 +303,12 @@ class Service {
         numericIdField: "exam_number",
       }),
     };
+
+    if (query.exam_type_id) {
+      searchCondition.exam_type_id = await validateExamTypeId(
+        query.exam_type_id
+      );
+    }
 
     const filterLive =
       query.isLive === true || query.isLive === "true" || query.isLive === "1";
@@ -313,6 +368,17 @@ class Service {
               },
             },
             {
+              $lookup: {
+                from: "examtypes",
+                localField: "exam_type_id",
+                foreignField: "_id",
+                as: "examType",
+              },
+            },
+            {
+              $unwind: { path: "$examType", preserveNullAndEmptyArrays: true },
+            },
+            {
               $project: {
                 questions: 0,
                 negative_mark: 0,
@@ -337,17 +403,25 @@ class Service {
         total,
         totalPage: Math.ceil(total / limit),
       },
-      data: mapExamsWithBangladeshDateTime(aggregationResult?.data || []),
+      data: mapExamsWithBangladeshDateTime(aggregationResult?.data || []).map(
+        (exam: any) => {
+          if (exam.examType) {
+            exam.exam_type_id = exam.examType;
+          }
+          delete exam.examType;
+          return mapExamType(exam);
+        }
+      ),
     };
   }
 
   async getExamById(id: string) {
     await syncExamLifecycle();
 
-    const exam = await ExamModel.findOne(buildExamFilter(id)).populate(
-      "questions"
-    );
-    return exam;
+    const exam = await ExamModel.findOne(buildExamFilter(id))
+      .populate("questions")
+      .populate("exam_type_id", "name slug is_active");
+    return exam ? mapExamType(exam) : exam;
   }
 
   async getExamByIdForUsers(id: string) {
@@ -363,11 +437,22 @@ class Service {
       return null;
     }
 
-    return withShuffledQuestions(withBangladeshExamDateTime(exam));
+    const populated = await ExamModel.populate(exam, {
+      path: "exam_type_id",
+      select: "name slug is_active",
+    });
+    return withShuffledQuestions(
+      mapExamType(withBangladeshExamDateTime(populated))
+    );
   }
 
   async updateExamById(id: string, payload: Partial<IExam>, actor?: ActorInfo) {
     const normalizedPayload = pickExamUpdatePayload(payload);
+    if (normalizedPayload.exam_type_id !== undefined) {
+      normalizedPayload.exam_type_id = await validateExamTypeId(
+        normalizedPayload.exam_type_id
+      );
+    }
 
     const updatedExam = await ExamModel.findOneAndUpdate(
       buildExamFilter(id),
@@ -376,7 +461,9 @@ class Service {
         new: true,
         runValidators: true,
       }
-    ).populate("questions");
+    )
+      .populate("questions")
+      .populate("exam_type_id", "name slug is_active");
 
     if (!updatedExam) {
       throw new Error("Exam not found");
@@ -394,7 +481,7 @@ class Service {
       }),
     });
 
-    return updatedExam;
+    return mapExamType(updatedExam);
   }
 
   async deleteExamById(id: string, actor?: ActorInfo) {

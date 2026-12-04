@@ -1,4 +1,4 @@
-import { ObjectId } from "mongoose";
+import { Types } from "mongoose";
 import { ExamSubject } from "./exam.constants";
 
 export const NegativeMark = [0, 0.25, 0.5, 1] as const;
@@ -6,6 +6,7 @@ export type NegativeMark = (typeof NegativeMark)[number];
 export interface IExam {
   exam_number?: number;
   exam_name: string;
+  exam_type_id?: Types.ObjectId | null;
   subject?: ExamSubject;
   exam_date_time: Date;
   duration_minutes: number;
@@ -19,5 +20,5 @@ export interface IExam {
   completed_at?: Date | null;
   rank_notifications_sent?: boolean;
   negative_mark: NegativeMark;
-  questions: ObjectId[];
+  questions: Types.ObjectId[];
 }

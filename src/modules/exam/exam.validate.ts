@@ -13,6 +13,7 @@ const create = z.object({
   body: z
     .object({
       exam_name: z.string().min(1, "Exam name is required"),
+      exam_type_id: z.string().min(1).optional().nullable(),
       subject: subjectSchema.optional().default(DEFAULT_EXAM_SUBJECT),
       exam_date_time: z.coerce.date({
         required_error: "Exam date and time is required",
@@ -44,6 +45,7 @@ const update = z.object({
   body: z
     .object({
       exam_name: z.string().min(1, "Exam name is required").optional(),
+      exam_type_id: z.string().min(1).optional().nullable(),
       subject: subjectSchema.optional(),
       exam_date_time: z.coerce.date().optional(),
       duration_minutes: z.coerce

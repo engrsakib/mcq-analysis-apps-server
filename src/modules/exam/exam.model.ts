@@ -5,6 +5,12 @@ import { DEFAULT_EXAM_SUBJECT, EXAM_SUBJECTS } from "./exam.constants";
 const examSchema = new Schema<IExam>({
   exam_number: { type: Number, required: false },
   exam_name: { type: String, required: true },
+  exam_type_id: {
+    type: Schema.Types.ObjectId,
+    ref: "ExamType",
+    default: null,
+    index: true,
+  },
   subject: {
     type: String,
     enum: [...EXAM_SUBJECTS],

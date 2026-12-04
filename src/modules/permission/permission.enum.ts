@@ -8,6 +8,10 @@ export enum PermissionEnum {
   VIEW_EXAM = "view_exam",
   UPDATE_EXAM = "update_exam",
   DELETE_EXAM = "delete_exam",
+  CREATE_EXAM_TYPE = "create_exam_type",
+  VIEW_EXAM_TYPE = "view_exam_type",
+  UPDATE_EXAM_TYPE = "update_exam_type",
+  DELETE_EXAM_TYPE = "delete_exam_type",
 
   CREATE_QUESTION = "create_question",
   VIEW_QUESTION = "view_question",
