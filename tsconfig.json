@@ -31,7 +31,7 @@
       "@/swagger/*": ["swagger/*"]
     }
   },
-  "files": ["./src/interfaces/index.d.ts"],
+  "files": ["./src/interfaces/index.d.ts", "./src/types/ioredis-mock.d.ts"],
   "include": [
     "index.d.ts",
     "src/**/*.ts",
