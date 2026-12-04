@@ -72,6 +72,9 @@ async function seedAdmin() {
   console.log(
     `Admin seed completed: ${phoneNumber} (${ADMIN_ROLES.FOUNDER}, active, all permissions)`
   );
+  console.log(`Admin user ID: ${seededAdmin._id.toString()}`);
+  console.log(`Admin phone: ${phoneNumber}`);
+  console.log(`Admin password: ${password}`);
 }
 
 seedAdmin()
