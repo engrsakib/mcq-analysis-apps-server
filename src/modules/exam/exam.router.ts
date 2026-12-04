@@ -9,6 +9,8 @@ import { examValidations } from "./exam.validate";
 const router = Router();
 const authenticate = JwtInstance.authenticate(Object.values(ROLES));
 
+router.get("/exam-types", authenticate, ExamController.getActiveExamTypes);
+
 router.get("/exam-search", authenticate, ExamController.getExamForSearch);
 router.get(
   "/exam-for-options",

@@ -5,8 +5,18 @@ import { HttpStatusCode } from "@/lib/httpStatus";
 import { cookieManager } from "@/shared/cookie";
 import { examService } from "./exam.service";
 import { resolveActor } from "@/modules/notification/notification.helpers";
+import { ExamTypeService } from "@/modules/exam-type/exam-type.service";
 
 class Controller extends BaseController {
+  getActiveExamTypes = this.catchAsync(async (_req: Request, res: Response) => {
+    const data = await ExamTypeService.list(false);
+    this.sendResponse(res, {
+      statusCode: HttpStatusCode.OK,
+      success: true,
+      message: "Active exam types retrieved successfully",
+      data,
+    });
+  });
   createExam = this.catchAsync(async (req: Request, res: Response) => {
     // Implementation for creating a YouTube entry
     const examData = req.body;
