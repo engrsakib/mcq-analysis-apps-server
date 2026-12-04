@@ -194,6 +194,41 @@ class JWT {
     );
   }
 
+  public hasAnyPermissions(...requiredPermissions: string[]) {
+    return catchAsync(
+      async (req: Request, res: Response, next: NextFunction) => {
+        const adminId = req.user?.id;
+        if (!adminId)
+          return next(
+            new ApiError(
+              HttpStatusCode.UNAUTHORIZED,
+              "Unauthorized: No user found"
+            )
+          );
+        const admin = await AdminModel.findById(adminId)
+          .select("_id")
+          .populate({ path: "permissions", select: "key" })
+          .lean();
+        const keys =
+          admin?.permissions &&
+          typeof admin.permissions === "object" &&
+          "key" in admin.permissions
+            ? (admin.permissions as { key: string[] }).key
+            : [];
+        if (
+          !requiredPermissions.some((permission) => keys.includes(permission))
+        )
+          return next(
+            new ApiError(
+              HttpStatusCode.FORBIDDEN,
+              "Forbidden: Permission denied"
+            )
+          );
+        next();
+      }
+    );
+  }
+
   private extractTokens(
     req: Request,
     sourceType: "cookie" | "header"

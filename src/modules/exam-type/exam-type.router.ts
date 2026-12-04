@@ -12,27 +12,39 @@ const authenticate = JwtInstance.authenticate(Object.values(ROLES));
 router.get(
   "/",
   authenticate,
-  JwtInstance.hasPermissions(PermissionEnum.VIEW_EXAM_TYPE),
+  JwtInstance.hasAnyPermissions(
+    PermissionEnum.VIEW_EXAM_TYPE,
+    PermissionEnum.CREATE_EXAM
+  ),
   ExamTypeController.list
 );
 router.post(
   "/",
   authenticate,
-  JwtInstance.hasPermissions(PermissionEnum.CREATE_EXAM_TYPE),
+  JwtInstance.hasAnyPermissions(
+    PermissionEnum.CREATE_EXAM_TYPE,
+    PermissionEnum.CREATE_EXAM
+  ),
   validateRequest(examTypeValidations.create),
   ExamTypeController.create
 );
 router.patch(
   "/:id",
   authenticate,
-  JwtInstance.hasPermissions(PermissionEnum.UPDATE_EXAM_TYPE),
+  JwtInstance.hasAnyPermissions(
+    PermissionEnum.UPDATE_EXAM_TYPE,
+    PermissionEnum.CREATE_EXAM
+  ),
   validateRequest(examTypeValidations.update),
   ExamTypeController.update
 );
 router.delete(
   "/:id",
   authenticate,
-  JwtInstance.hasPermissions(PermissionEnum.DELETE_EXAM_TYPE),
+  JwtInstance.hasAnyPermissions(
+    PermissionEnum.DELETE_EXAM_TYPE,
+    PermissionEnum.CREATE_EXAM
+  ),
   ExamTypeController.remove
 );
 

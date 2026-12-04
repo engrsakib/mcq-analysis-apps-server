@@ -13,8 +13,8 @@ router.get("/exam-search", authenticate, ExamController.getExamForSearch);
 
 router.post(
   "/",
-  // authenticate,
-  // JwtInstance.hasPermissions(PermissionEnum.CREATE_EXAM),
+  authenticate,
+  JwtInstance.hasPermissions(PermissionEnum.CREATE_EXAM),
   validateRequest(examValidations.create),
   ExamController.createExam
 );

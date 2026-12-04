@@ -30,20 +30,22 @@ async function uniqueSlug(name: string, excludeId?: string) {
 
 class ExamTypeServiceClass {
   async ensureDefaults() {
-    const count = await ExamTypeModel.countDocuments();
-    if (count > 0) return;
-
-    await ExamTypeModel.insertMany(
-      await Promise.all(
-        DEFAULT_EXAM_TYPES.map(async (name, index) => ({
-          name,
-          slug: await uniqueSlug(name),
-          sort_order: index,
-          is_active: true,
-        }))
-      ),
-      { ordered: true }
-    );
+    for (let index = 0; index < DEFAULT_EXAM_TYPES.length; index += 1) {
+      const name = DEFAULT_EXAM_TYPES[index];
+      const slug = SlugifyService.generateSlug(name);
+      await ExamTypeModel.updateOne(
+        { $or: [{ name }, { slug }] },
+        {
+          $setOnInsert: {
+            name,
+            slug: await uniqueSlug(name),
+            sort_order: index,
+            is_active: true,
+          },
+        },
+        { upsert: true }
+      );
+    }
   }
 
   async list(includeInactive = false) {
