@@ -7,6 +7,7 @@ export interface IExam {
   exam_number?: number;
   exam_name: string;
   exam_type_id?: Types.ObjectId | null;
+  exam_for?: string;
   subject?: ExamSubject;
   exam_date_time: Date;
   duration_minutes: number;

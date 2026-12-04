@@ -10,6 +10,12 @@ const router = Router();
 const authenticate = JwtInstance.authenticate(Object.values(ROLES));
 
 router.get("/exam-search", authenticate, ExamController.getExamForSearch);
+router.get(
+  "/exam-for-options",
+  authenticate,
+  JwtInstance.hasPermissions(PermissionEnum.VIEW_EXAM),
+  ExamController.getExamForOptions
+);
 
 router.post(
   "/",

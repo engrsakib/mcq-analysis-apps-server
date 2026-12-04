@@ -42,6 +42,16 @@ class Controller extends BaseController {
     });
   });
 
+  getExamForOptions = this.catchAsync(async (_req: Request, res: Response) => {
+    const data = await examService.getExamForOptions();
+    this.sendResponse(res, {
+      statusCode: HttpStatusCode.OK,
+      success: true,
+      message: "Exam For options retrieved successfully",
+      data,
+    });
+  });
+
   getAllExamsForUsers = this.catchAsync(async (req: Request, res: Response) => {
     const query = req.query;
     const exams = await examService.getAllExamsForUsers(query, req.user);

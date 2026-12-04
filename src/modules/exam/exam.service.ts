@@ -195,6 +195,12 @@ class Service {
         query.exam_type_id
       );
     }
+    if (typeof query.exam_for === "string" && query.exam_for.trim()) {
+      searchCondition.exam_for = {
+        $regex: query.exam_for.trim(),
+        $options: "i",
+      };
+    }
 
     const exams = await ExamModel.find(searchCondition)
       .skip(skip)
@@ -214,6 +220,16 @@ class Service {
       },
       data: exams.map(mapExamType),
     };
+  }
+
+  async getExamForOptions() {
+    return ExamModel.find({ exam_for: { $nin: ["", null] } })
+      .sort({ exam_number: -1 })
+      .select("exam_for exam_number")
+      .lean()
+      .then((rows) =>
+        Array.from(new Set(rows.map((row) => row.exam_for).filter(Boolean)))
+      );
   }
 
   // get upcoming exams for users — published, not started, not completed

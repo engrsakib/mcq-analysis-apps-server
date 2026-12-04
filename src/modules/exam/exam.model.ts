@@ -11,6 +11,13 @@ const examSchema = new Schema<IExam>({
     default: null,
     index: true,
   },
+  exam_for: {
+    type: String,
+    trim: true,
+    maxlength: 120,
+    default: "",
+    index: true,
+  },
   subject: {
     type: String,
     enum: [...EXAM_SUBJECTS],
