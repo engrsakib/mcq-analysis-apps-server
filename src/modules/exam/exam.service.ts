@@ -242,7 +242,7 @@ class Service {
     const searchTerm = query.searchTerm || "";
     const now = new Date();
 
-    const searchCondition = {
+    const searchCondition: Record<string, unknown> = {
       is_published: true,
       is_started: false,
       is_completed: false,
@@ -253,6 +253,12 @@ class Service {
         searchTerm,
       }),
     };
+
+    if (query.exam_type_id) {
+      searchCondition.exam_type_id = await validateExamTypeId(
+        query.exam_type_id
+      );
+    }
 
     const exams = await ExamModel.find(searchCondition)
       .skip(skip)
