@@ -19,8 +19,27 @@ const create = z.object({
       maxParticipants: maxParticipantsField.optional(),
       scheduledStartAt: z.string().datetime().optional(),
       scheduledEndAt: z.string().datetime().optional(),
+      scheduleType: z.enum(["date_range_24h", "daily_time"]).optional(),
+      scheduleStartDate: z.string().date().optional(),
+      scheduleEndDate: z.string().date().optional(),
+      dailyStartTime: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .optional(),
+      dailyEndTime: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .optional(),
       openImmediately: z.boolean().optional(),
       status: z.enum(["scheduled", "active"]).optional(),
+    })
+    .strict(),
+});
+
+const createBulk = z.object({
+  body: z
+    .object({
+      rooms: z.array(create.shape.body).min(1).max(15),
     })
     .strict(),
 });
@@ -35,6 +54,17 @@ const update = z.object({
       maxParticipants: maxParticipantsField.optional(),
       scheduledStartAt: z.string().datetime().optional(),
       scheduledEndAt: z.string().datetime().optional(),
+      scheduleType: z.enum(["date_range_24h", "daily_time"]).optional(),
+      scheduleStartDate: z.string().date().optional(),
+      scheduleEndDate: z.string().date().optional(),
+      dailyStartTime: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .optional(),
+      dailyEndTime: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .optional(),
     })
     .strict(),
 });
@@ -57,6 +87,7 @@ const message = z.object({
 
 export const studyRoomValidations = {
   create,
+  createBulk,
   update,
   removeParticipant,
   message,

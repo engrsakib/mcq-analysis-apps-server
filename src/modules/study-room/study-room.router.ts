@@ -19,6 +19,14 @@ router.post(
   studyRoomController.create
 );
 
+router.post(
+  "/admin/bulk",
+  authenticateAdmin,
+  JwtInstance.hasPermissions(PermissionEnum.CREATE_STUDY_ROOM),
+  validateRequest(studyRoomValidations.createBulk),
+  studyRoomController.createBulk
+);
+
 router.get(
   "/admin",
   authenticateAdmin,

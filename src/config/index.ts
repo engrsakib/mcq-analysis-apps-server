@@ -81,8 +81,9 @@ export const envConfig = {
     webhook_api_key: process.env.LIVEKIT_WEBHOOK_API_KEY as string,
   },
   studyRoom: {
-    max_capacity: Number(process.env.STUDY_ROOM_MAX_CAPACITY || 20),
-    default_capacity: Number(process.env.STUDY_ROOM_DEFAULT_CAPACITY || 10),
+    max_capacity: Number(process.env.STUDY_ROOM_MAX_CAPACITY || 50),
+    default_capacity: Number(process.env.STUDY_ROOM_DEFAULT_CAPACITY || 30),
+    max_active_rooms: Number(process.env.STUDY_ROOM_MAX_ACTIVE_ROOMS || 10),
     admission_ttl_sec: Number(process.env.STUDY_ROOM_ADMISSION_TTL_SEC || 90),
     token_ttl_sec: Number(process.env.STUDY_ROOM_TOKEN_TTL_SEC || 600),
   },

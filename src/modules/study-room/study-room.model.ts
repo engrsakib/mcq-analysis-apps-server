@@ -26,6 +26,11 @@ const studyRoomSchema = new Schema<IStudyRoom>(
     },
     scheduledStartAt: { type: Date, index: true },
     scheduledEndAt: { type: Date, index: true },
+    scheduleType: { type: String, enum: ["date_range_24h", "daily_time"] },
+    scheduleStartDate: { type: String },
+    scheduleEndDate: { type: String },
+    dailyStartTime: { type: String },
+    dailyEndTime: { type: String },
     actualStartedAt: { type: Date },
     actualEndedAt: { type: Date },
     livekitRoomName: {

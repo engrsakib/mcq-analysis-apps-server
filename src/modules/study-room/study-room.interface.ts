@@ -24,6 +24,11 @@ export type IStudyRoom = {
   maxParticipants: number;
   scheduledStartAt?: Date;
   scheduledEndAt?: Date;
+  scheduleType?: "date_range_24h" | "daily_time";
+  scheduleStartDate?: string;
+  scheduleEndDate?: string;
+  dailyStartTime?: string;
+  dailyEndTime?: string;
   actualStartedAt?: Date;
   actualEndedAt?: Date;
   livekitRoomName: string;

@@ -17,6 +17,19 @@ class StudyRoomController extends BaseController {
     });
   });
 
+  createBulk = this.catchAsync(async (req: Request, res: Response) => {
+    const data = await studyRoomService.createRooms(
+      String(req.user!.id),
+      req.body.rooms
+    );
+    this.sendResponse(res, {
+      statusCode: HttpStatusCode.CREATED,
+      success: true,
+      message: "Study rooms created",
+      data,
+    });
+  });
+
   listForStudents = this.catchAsync(async (_req: Request, res: Response) => {
     const data = await studyRoomService.listForStudents();
     this.sendResponse(res, {

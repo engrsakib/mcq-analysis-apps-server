@@ -36,6 +36,11 @@ async function mapRoomPublic(room: any, occupancy?: number) {
     participantCount: occ,
     scheduledStartAt: room.scheduledStartAt,
     scheduledEndAt: room.scheduledEndAt,
+    scheduleType: room.scheduleType,
+    scheduleStartDate: room.scheduleStartDate,
+    scheduleEndDate: room.scheduleEndDate,
+    dailyStartTime: room.dailyStartTime,
+    dailyEndTime: room.dailyEndTime,
     actualStartedAt: room.actualStartedAt,
     actualEndedAt: room.actualEndedAt,
     createdAt: room.createdAt,
@@ -43,6 +48,14 @@ async function mapRoomPublic(room: any, occupancy?: number) {
 }
 
 class StudyRoomService {
+  async createRooms(adminId: string, rooms: Record<string, unknown>[]) {
+    const created = [];
+    for (const room of rooms) {
+      created.push(await this.createRoom(adminId, room));
+    }
+    return created;
+  }
+
   async createRoom(adminId: string, body: Record<string, unknown>) {
     const maxParticipants = clampMaxParticipants(
       Number(body.maxParticipants ?? envConfig.studyRoom.default_capacity)
@@ -83,6 +96,11 @@ class StudyRoomService {
       maxParticipants,
       scheduledStartAt,
       scheduledEndAt,
+      scheduleType: body.scheduleType,
+      scheduleStartDate: body.scheduleStartDate,
+      scheduleEndDate: body.scheduleEndDate,
+      dailyStartTime: body.dailyStartTime,
+      dailyEndTime: body.dailyEndTime,
       actualStartedAt: status === StudyRoomStatus.ACTIVE ? now : undefined,
       livekitRoomName,
       manualStatusOverride: body.openImmediately === true,
@@ -274,6 +292,17 @@ class StudyRoomService {
 
   async openRoom(roomId: string, manual = true) {
     const now = new Date();
+    const activeCount = await StudyRoomModel.countDocuments({
+      isDeleted: false,
+      status: StudyRoomStatus.ACTIVE,
+      _id: { $ne: roomId },
+    });
+    if (activeCount >= envConfig.studyRoom.max_active_rooms) {
+      throw new ApiError(
+        HttpStatusCode.CONFLICT,
+        `At most ${envConfig.studyRoom.max_active_rooms} study rooms can be active at once`
+      );
+    }
     const room = await StudyRoomModel.findOneAndUpdate(
       { _id: roomId, isDeleted: false },
       {
