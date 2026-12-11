@@ -1,5 +1,6 @@
 import { ExamAttemptModel } from "./exam-attempt.model";
 import { QuestionModel } from "../questions/questuon.model";
+import { ExamModel } from "../exam/exam.model";
 import { Types } from "mongoose";
 
 class ExamAttemptService {
@@ -139,6 +140,90 @@ class ExamAttemptService {
       .sort({ dateTaken: -1 })
       .limit(50)
       .lean();
+
+    const attemptIds = attempts.map((attempt: any) => attempt._id);
+    const examNumbers = Array.from(
+      new Set(attempts.map((attempt: any) => attempt.exam_number))
+    );
+    const [subjectMarks, exams] = await Promise.all([
+      attemptIds.length
+        ? ExamAttemptModel.aggregate([
+            { $match: { _id: { $in: attemptIds } } },
+            { $unwind: "$attemptAnswers" },
+            {
+              $group: {
+                _id: {
+                  attemptId: "$_id",
+                  subject: "$attemptAnswers.subject",
+                },
+                total: { $sum: 1 },
+                correct: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ["$attemptAnswers.status", "correct"] },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+                wrong: {
+                  $sum: {
+                    $cond: [{ $eq: ["$attemptAnswers.status", "wrong"] }, 1, 0],
+                  },
+                },
+                unanswered: {
+                  $sum: {
+                    $cond: [
+                      { $eq: ["$attemptAnswers.status", "unanswered"] },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+                totalMarks: { $sum: "$attemptAnswers.marks" },
+                earnedMarks: { $sum: "$attemptAnswers.earnedMarks" },
+              },
+            },
+          ])
+        : [],
+      examNumbers.length
+        ? ExamModel.find({ exam_number: { $in: examNumbers } })
+            .select("exam_number exam_name exam_date_time subject")
+            .lean()
+        : [],
+    ]);
+    const marksByAttempt = new Map<string, any[]>();
+    for (const row of subjectMarks as any[]) {
+      const key = String(row._id.attemptId);
+      const total = row.total ?? 0;
+      const subjectRow = {
+        subject: row._id.subject || "Unknown",
+        total,
+        correct: row.correct ?? 0,
+        wrong: row.wrong ?? 0,
+        unanswered: row.unanswered ?? 0,
+        effectiveWrong: (row.wrong ?? 0) + (row.unanswered ?? 0),
+        totalMarks: row.totalMarks ?? 0,
+        earnedMarks: row.earnedMarks ?? 0,
+        accuracy: total
+          ? Math.round(((row.correct ?? 0) / total) * 10000) / 100
+          : 0,
+      };
+      marksByAttempt.set(key, [...(marksByAttempt.get(key) ?? []), subjectRow]);
+    }
+    const examByNumber = new Map(
+      (exams as any[]).map((exam) => [exam.exam_number, exam])
+    );
+    const enrichedAttempts = attempts.map((attempt: any) => {
+      const exam = examByNumber.get(attempt.exam_number);
+      return {
+        ...attempt,
+        exam_name: exam?.exam_name ?? null,
+        exam_date_time: exam?.exam_date_time ?? null,
+        exam_subject: exam?.subject ?? null,
+        subjectMarks: marksByAttempt.get(String(attempt._id)) ?? [],
+      };
+    });
     return {
       summary: {
         ...totals,
@@ -148,7 +233,7 @@ class ExamAttemptService {
           : 0,
       },
       subjects: subjectRows,
-      attempts,
+      attempts: enrichedAttempts,
     };
   }
 
