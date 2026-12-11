@@ -71,6 +71,7 @@ const ResultSchema = new Schema<IResult>(
       type: [WrittenExamSchema],
       default: [],
     },
+    submissionSource: { type: String, enum: ["web", "app"], default: "web" },
     is_written_mark_updated: {
       type: Boolean,
       required: false,

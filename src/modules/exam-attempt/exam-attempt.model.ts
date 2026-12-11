@@ -1,6 +1,25 @@
 import { model, Schema } from "mongoose";
 import { IExamAttempt } from "./exam-attempt.interface";
 
+const AttemptAnswerSchema = new Schema(
+  {
+    questionId: { type: Number, required: true },
+    questionSnapshotId: { type: String },
+    subject: { type: String, required: true },
+    topicId: { type: String },
+    topicName: { type: String },
+    submittedAnswer: { type: Schema.Types.Mixed, default: null },
+    status: {
+      type: String,
+      enum: ["correct", "wrong", "unanswered"],
+      required: true,
+    },
+    marks: { type: Number, required: true },
+    earnedMarks: { type: Number, required: true },
+  },
+  { _id: false }
+);
+
 const WrittenExamSchema = new Schema(
   {
     question: { type: String, required: true },
@@ -37,6 +56,9 @@ const ExamAttemptSchema = new Schema<IExamAttempt>(
       default: [],
     },
     writtenExam: { type: [WrittenExamSchema], default: [] },
+    attemptAnswers: { type: [AttemptAnswerSchema], default: [] },
+    submissionSource: { type: String, enum: ["web", "app"], default: "web" },
+    appVersion: { type: String, default: "" },
   },
   { timestamps: true }
 );
@@ -47,6 +69,13 @@ ExamAttemptSchema.index({
   attempt_number: 1,
 });
 ExamAttemptSchema.index({ exam_number: 1, student_phone: 1, createdAt: -1 });
+ExamAttemptSchema.index({ student_phone: 1, dateTaken: -1 });
+ExamAttemptSchema.index({
+  student_phone: 1,
+  "attemptAnswers.subject": 1,
+  "attemptAnswers.topicId": 1,
+});
+ExamAttemptSchema.index({ exam_number: 1, submissionSource: 1, dateTaken: -1 });
 
 export const ExamAttemptModel = model<IExamAttempt>(
   "ExamAttempt",

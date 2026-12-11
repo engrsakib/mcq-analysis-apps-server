@@ -81,6 +81,24 @@ router.get(
   ExamAttemptController.personalGrowth
 );
 
+router.get(
+  "/performance",
+  JwtInstance.authenticate(Object.values(ROLES)),
+  ExamAttemptController.performance
+);
+
+router.get(
+  "/performance/attempts/:attemptId",
+  JwtInstance.authenticate(Object.values(ROLES)),
+  ExamAttemptController.attemptReview
+);
+
+router.get(
+  "/exam-attempts/:attemptId",
+  JwtInstance.authenticate(Object.values(ROLES)),
+  ExamAttemptController.attemptReview
+);
+
 router.patch(
   "/:id",
   validateRequest(UserValidations.update),

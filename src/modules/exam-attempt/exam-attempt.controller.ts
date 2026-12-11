@@ -108,6 +108,81 @@ class Controller extends BaseController {
       });
     }
   );
+
+  performance = this.catchAsync(async (req: Request, res: Response) => {
+    const phone = req.user?.phone_number ?? req.user?.phone;
+    if (!phone)
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.BAD_REQUEST,
+        success: false,
+        message: "Unable to determine user phone_number from token",
+      });
+    const parsed = parsePersonalGrowthDateRange(
+      (req.query.range as string) || "last30",
+      req.query.start as string | undefined,
+      req.query.end as string | undefined
+    );
+    if (!parsed.ok)
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.BAD_REQUEST,
+        success: false,
+        message: parsed.message,
+      });
+    const data = await examAttemptService.getPerformance(
+      phone,
+      parsed.startDate,
+      parsed.endDate
+    );
+    this.sendResponse(res, {
+      statusCode: HttpStatusCode.OK,
+      success: true,
+      message: "Performance retrieved successfully",
+      data,
+    });
+  });
+
+  attemptReview = this.catchAsync(async (req: Request, res: Response) => {
+    const phone = req.user?.phone_number ?? req.user?.phone;
+    if (!phone)
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.BAD_REQUEST,
+        success: false,
+        message: "Unable to determine user phone_number from token",
+      });
+    const data = await examAttemptService.getAttemptReview(
+      phone,
+      req.params.attemptId
+    );
+    if (!data)
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.NOT_FOUND,
+        success: false,
+        message: "Exam attempt not found",
+      });
+    this.sendResponse(res, {
+      statusCode: HttpStatusCode.OK,
+      success: true,
+      message: "Exam attempt review retrieved successfully",
+      data,
+    });
+  });
+
+  sourceSummary = this.catchAsync(async (req: Request, res: Response) => {
+    if (!req.user?.role || !ADMIN_ROLE_VALUES.includes(req.user.role as any))
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.FORBIDDEN,
+        success: false,
+        message: "Only admins can view submission source summary",
+      });
+    const examNumber = Number(req.params.exam_number);
+    const data = await examAttemptService.getSourceSummary(examNumber);
+    this.sendResponse(res, {
+      statusCode: HttpStatusCode.OK,
+      success: true,
+      message: "Submission source summary retrieved successfully",
+      data,
+    });
+  });
 }
 
 export const ExamAttemptController = new Controller();

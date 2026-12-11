@@ -1,6 +1,259 @@
 import { ExamAttemptModel } from "./exam-attempt.model";
+import { QuestionModel } from "../questions/questuon.model";
+import { Types } from "mongoose";
 
 class ExamAttemptService {
+  async getPerformanceLegacy(phone: string, startDate: Date, endDate: Date) {
+    const rows = await ExamAttemptModel.aggregate([
+      {
+        $match: {
+          student_phone: phone,
+          dateTaken: { $gte: startDate, $lte: endDate },
+          attemptAnswers: { $exists: true, $ne: [] },
+        },
+      },
+      { $unwind: "$attemptAnswers" },
+      {
+        $group: {
+          _id: {
+            subject: "$attemptAnswers.subject",
+            topicId: "$attemptAnswers.topicId",
+            topicName: "$attemptAnswers.topicName",
+          },
+          total: { $sum: 1 },
+          correct: {
+            $sum: {
+              $cond: [{ $eq: ["$attemptAnswers.status", "correct"] }, 1, 0],
+            },
+          },
+          wrong: {
+            $sum: {
+              $cond: [{ $eq: ["$attemptAnswers.status", "wrong"] }, 1, 0],
+            },
+          },
+          unanswered: {
+            $sum: {
+              $cond: [{ $eq: ["$attemptAnswers.status", "unanswered"] }, 1, 0],
+            },
+          },
+          marks: { $sum: "$attemptAnswers.earnedMarks" },
+        },
+      },
+      { $sort: { "_id.subject": 1, "_id.topicName": 1 } },
+    ]);
+    return rows.map((row: any) => ({
+      subject: row._id.subject,
+      topicId: row._id.topicId ?? null,
+      topicName: row._id.topicName ?? null,
+      total: row.total,
+      correct: row.correct,
+      wrong: row.wrong,
+      unanswered: row.unanswered,
+      effectiveWrong: row.wrong + row.unanswered,
+      accuracy: row.total
+        ? Math.round((row.correct / row.total) * 10000) / 100
+        : 0,
+      marks: row.marks,
+    }));
+  }
+
+  async getPerformance(phone: string, startDate: Date, endDate: Date) {
+    const rows = await this.getPerformanceRows(phone, startDate, endDate);
+    const subjects = new Map<
+      string,
+      {
+        subject: string;
+        total: number;
+        correct: number;
+        wrong: number;
+        unanswered: number;
+        marks: number;
+        topics: any[];
+      }
+    >();
+    for (const row of rows as any[]) {
+      const subject = row._id.subject || "Unknown";
+      const topic = {
+        topicId: row._id.topicId ?? null,
+        topicName: row._id.topicName ?? "Uncategorized",
+        total: row.total,
+        correct: row.correct,
+        wrong: row.wrong,
+        unanswered: row.unanswered,
+        effectiveWrong: row.wrong + row.unanswered,
+        accuracy: row.total
+          ? Math.round((row.correct / row.total) * 10000) / 100
+          : 0,
+        marks: row.marks,
+      };
+      const current: {
+        subject: string;
+        total: number;
+        correct: number;
+        wrong: number;
+        unanswered: number;
+        marks: number;
+        topics: any[];
+      } = subjects.get(subject) ?? {
+        subject,
+        total: 0,
+        correct: 0,
+        wrong: 0,
+        unanswered: 0,
+        marks: 0,
+        topics: [],
+      };
+      current.total += topic.total;
+      current.correct += topic.correct;
+      current.wrong += topic.wrong;
+      current.unanswered += topic.unanswered;
+      current.marks += topic.marks;
+      current.topics.push(topic);
+      subjects.set(subject, current);
+    }
+    const subjectRows = Array.from(subjects.values()).map((item) => ({
+      ...item,
+      effectiveWrong: item.wrong + item.unanswered,
+      accuracy: item.total
+        ? Math.round((item.correct / item.total) * 10000) / 100
+        : 0,
+      topics: item.topics.sort((a: any, b: any) => a.accuracy - b.accuracy),
+    }));
+    const totals = subjectRows.reduce(
+      (acc, item) => ({
+        total: acc.total + item.total,
+        correct: acc.correct + item.correct,
+        wrong: acc.wrong + item.wrong,
+        unanswered: acc.unanswered + item.unanswered,
+        marks: acc.marks + item.marks,
+      }),
+      { total: 0, correct: 0, wrong: 0, unanswered: 0, marks: 0 }
+    );
+    const attempts = await ExamAttemptModel.find({
+      student_phone: phone,
+      dateTaken: { $gte: startDate, $lte: endDate },
+    })
+      .select(
+        "_id exam_number dateTaken score total_score totalQuestions correctAnswers wrongAnswers unanswered is_on_time submissionSource"
+      )
+      .sort({ dateTaken: -1 })
+      .limit(50)
+      .lean();
+    return {
+      summary: {
+        ...totals,
+        effectiveWrong: totals.wrong + totals.unanswered,
+        accuracy: totals.total
+          ? Math.round((totals.correct / totals.total) * 10000) / 100
+          : 0,
+      },
+      subjects: subjectRows,
+      attempts,
+    };
+  }
+
+  private async getPerformanceRows(
+    phone: string,
+    startDate: Date,
+    endDate: Date
+  ) {
+    return ExamAttemptModel.aggregate([
+      {
+        $match: {
+          student_phone: phone,
+          dateTaken: { $gte: startDate, $lte: endDate },
+          attemptAnswers: { $exists: true, $ne: [] },
+        },
+      },
+      { $unwind: "$attemptAnswers" },
+      {
+        $group: {
+          _id: {
+            subject: "$attemptAnswers.subject",
+            topicId: "$attemptAnswers.topicId",
+            topicName: "$attemptAnswers.topicName",
+          },
+          total: { $sum: 1 },
+          correct: {
+            $sum: {
+              $cond: [{ $eq: ["$attemptAnswers.status", "correct"] }, 1, 0],
+            },
+          },
+          wrong: {
+            $sum: {
+              $cond: [{ $eq: ["$attemptAnswers.status", "wrong"] }, 1, 0],
+            },
+          },
+          unanswered: {
+            $sum: {
+              $cond: [{ $eq: ["$attemptAnswers.status", "unanswered"] }, 1, 0],
+            },
+          },
+          marks: { $sum: "$attemptAnswers.earnedMarks" },
+        },
+      },
+      { $sort: { "_id.subject": 1, "_id.topicName": 1 } },
+    ]);
+  }
+
+  async getAttemptReview(phone: string, attemptId: string) {
+    const filter = Types.ObjectId.isValid(attemptId)
+      ? { _id: attemptId, student_phone: phone }
+      : { exam_number: Number(attemptId), student_phone: phone };
+    const attempt = await ExamAttemptModel.findOne(filter)
+      .select(
+        "exam_number attempt_number dateTaken score total_score totalQuestions correctAnswers wrongAnswers unanswered is_on_time submissionSource attemptAnswers"
+      )
+      .lean();
+    if (!attempt) return null;
+    const answerLedger = Array.isArray(attempt.attemptAnswers)
+      ? attempt.attemptAnswers
+      : [];
+    const questionIds = answerLedger.map((answer: any) => answer.questionId);
+    const questions = await QuestionModel.find({
+      questionId: { $in: questionIds },
+    })
+      .select("questionId question answer.options answer.correctAnswer")
+      .lean();
+    const questionMap = new Map(
+      questions.map((question: any) => [question.questionId, question])
+    );
+    return {
+      ...attempt,
+      answers: answerLedger.map((answer: any) => {
+        const question = questionMap.get(answer.questionId) as any;
+        return {
+          ...answer,
+          question: question?.question ?? null,
+          options: question?.answer?.options ?? [],
+          correctAnswer: question?.answer?.correctAnswer ?? null,
+        };
+      }),
+      attemptAnswers: answerLedger,
+      answerDetailsAvailable: answerLedger.length > 0,
+    };
+  }
+
+  async getSourceSummary(examNumber: number) {
+    return ExamAttemptModel.aggregate([
+      { $match: { exam_number: examNumber } },
+      {
+        $group: {
+          _id: "$submissionSource",
+          submissions: { $sum: 1 },
+          students: { $addToSet: "$student_phone" },
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          source: { $ifNull: ["$_id", "web"] },
+          submissions: 1,
+          students: { $size: "$students" },
+        },
+      },
+    ]);
+  }
   /**
    * Returns timeSeries grouped by day and a summary for the given phone and date range.
    */

@@ -1,5 +1,6 @@
 import { Document } from "mongoose";
 import {
+  IAttemptAnswer,
   IProctoringEventInput,
   IwrittenExam,
 } from "../results/result.interface";
@@ -22,6 +23,9 @@ export interface IExamAttempt extends Document {
   sessionStartedAt?: Date | null;
   proctoringEvents?: IProctoringEventInput[];
   writtenExam: IwrittenExam[];
+  attemptAnswers: IAttemptAnswer[];
+  submissionSource?: "web" | "app";
+  appVersion?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }

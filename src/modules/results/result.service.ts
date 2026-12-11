@@ -25,6 +25,8 @@ import { eventBus } from "@/events/EventBus";
 import ApiError from "@/middlewares/error";
 import { HttpStatusCode } from "@/lib/httpStatus";
 import { ExamModel } from "../exam/exam.model";
+import { QuestionModel } from "../questions/questuon.model";
+import { QuestionStudyTopicModel } from "../question-study-topic/question-study-topic.model";
 import { UserModel } from "../user/user.model";
 import { IJWtPayload } from "@/interfaces/common.interface";
 import { IRoles } from "@/constants/roles";
@@ -68,15 +70,89 @@ function toResultResponse(
 }
 
 class service {
-  createResult = async (resultData: ICreateResultInput, user: IJWtPayload) => {
-    const {
-      exam_number,
-      total_score,
-      score,
-      totalQuestions,
+  private async gradeSubmission(
+    exam: any,
+    submitted: ICreateResultInput["answers"]
+  ) {
+    const questions = await QuestionModel.find({ _id: { $in: exam.questions } })
+      .select("questionId answer marks category_id")
+      .lean();
+    const topics = await QuestionStudyTopicModel.find({
+      _id: { $in: questions.map((q: any) => q.category_id).filter(Boolean) },
+    })
+      .select("name")
+      .lean();
+    const topicMap = new Map(topics.map((t: any) => [String(t._id), t.name]));
+    const submittedMap = new Map(
+      (submitted ?? []).map((a) => [a.questionId, a])
+    );
+    let correctAnswers = 0;
+    let wrongAnswers = 0;
+    let unanswered = 0;
+    let earned = 0;
+    const attemptAnswers = questions.map((q: any) => {
+      const item = submittedMap.get(q.questionId);
+      const value = item?.selectedOption ?? item?.submittedAnswer ?? null;
+      const correctRaw = q.answer?.correctAnswer;
+      const correctIndex = Number.parseInt(String(correctRaw ?? ""), 10) - 1;
+      const hasAnswer =
+        value !== null && value !== undefined && String(value).trim() !== "";
+      const normalizedValue = typeof value === "string" ? value.trim() : value;
+      const options = Array.isArray(q.answer?.options) ? q.answer.options : [];
+      const correctOption = options[correctIndex];
+      const optionText =
+        typeof correctOption === "object" ? correctOption?.text : correctOption;
+      const isCorrect =
+        hasAnswer &&
+        (normalizedValue === correctIndex ||
+          normalizedValue === correctIndex + 1 ||
+          String(normalizedValue) === String(correctRaw) ||
+          String(normalizedValue) === String(optionText ?? "").trim());
+      const status = !hasAnswer
+        ? "unanswered"
+        : isCorrect
+          ? "correct"
+          : "wrong";
+      if (status === "correct") {
+        correctAnswers += 1;
+        earned += q.marks ?? 0;
+      }
+      if (status === "wrong") {
+        wrongAnswers += 1;
+        earned -= exam.negative_mark ?? 0;
+      }
+      if (status === "unanswered") unanswered += 1;
+      return {
+        questionId: q.questionId,
+        questionSnapshotId: String(q._id),
+        subject: exam.subject ?? "Model Test",
+        topicId: q.category_id ? String(q.category_id) : undefined,
+        topicName: q.category_id
+          ? topicMap.get(String(q.category_id))
+          : undefined,
+        submittedAnswer: hasAnswer ? value : null,
+        status,
+        marks: q.marks ?? 0,
+        earnedMarks:
+          status === "correct"
+            ? (q.marks ?? 0)
+            : status === "wrong"
+              ? -(exam.negative_mark ?? 0)
+              : 0,
+      };
+    });
+    return {
       correctAnswers,
       wrongAnswers,
       unanswered,
+      score: Math.max(0, Math.min(earned, exam.total_marks)),
+      attemptAnswers,
+    };
+  }
+
+  createResult = async (resultData: ICreateResultInput, user: IJWtPayload) => {
+    const {
+      exam_number,
       is_cheated,
       writtenExam,
       is_on_time: clientIsOnTime,
@@ -84,7 +160,16 @@ class service {
       sessionStartedAt,
       proctoringEvents,
       submittedOffline,
+      answers,
+      source = "web",
+      appVersion,
     } = resultData;
+    let total_score = resultData.total_score;
+    let score = resultData.score;
+    let totalQuestions = resultData.totalQuestions;
+    let correctAnswers = resultData.correctAnswers;
+    let wrongAnswers = resultData.wrongAnswers;
+    let unanswered = resultData.unanswered;
 
     if (!exam_number) {
       throw new ApiError(HttpStatusCode.BAD_REQUEST, "Exam number is required");
@@ -94,7 +179,7 @@ class service {
       await Promise.all([
         ExamModel.findOne({ exam_number })
           .select(
-            "exam_name exam_date_time duration_minutes is_published is_started is_completed is_practice_mode results_published questions"
+            "exam_name subject exam_date_time duration_minutes total_marks negative_mark is_published is_started is_completed is_practice_mode results_published questions"
           )
           .lean(),
         ResultModel.findOne({
@@ -155,6 +240,16 @@ class service {
       );
     }
 
+    const graded = answers
+      ? await this.gradeSubmission(exam, answers)
+      : { correctAnswers, wrongAnswers, unanswered, score, attemptAnswers: [] };
+    totalQuestions = questionCount;
+    total_score = exam.total_marks;
+    score = graded.score;
+    correctAnswers = graded.correctAnswers;
+    wrongAnswers = graded.wrongAnswers;
+    unanswered = graded.unanswered;
+
     if (correctAnswers + wrongAnswers + unanswered !== totalQuestions) {
       throw new ApiError(
         HttpStatusCode.BAD_REQUEST,
@@ -209,6 +304,9 @@ class service {
               dateTaken: submitInstant,
               proctoringEvents:
                 proctoringEvents ?? duplicateAttempt.proctoringEvents ?? [],
+              attemptAnswers: graded.attemptAnswers,
+              submissionSource: source,
+              appVersion: appVersion ?? "",
             },
           }
         );
@@ -296,6 +394,9 @@ class service {
       sessionStartedAt: sessionStart,
       proctoringEvents: proctoringEvents ?? [],
       writtenExam: writtenExam ?? [],
+      attemptAnswers: graded.attemptAnswers,
+      submissionSource: source,
+      appVersion: appVersion ?? "",
     });
 
     const submitAction = cheated
@@ -361,6 +462,7 @@ class service {
       is_on_time: attemptIsOnTime,
       dateTaken: submitInstant,
       writtenExam: writtenExam ?? [],
+      submissionSource: source,
     };
 
     if (
@@ -434,7 +536,8 @@ class service {
     phone?: string,
     examNum?: number,
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
+    source?: "web" | "app"
   ) => {
     const skip = (page - 1) * limit;
 
@@ -446,6 +549,8 @@ class service {
     if (examNum) {
       matchQuery.exam_number = examNum;
     }
+    if (source === "web" || source === "app")
+      matchQuery.submissionSource = source;
 
     const result = await ResultModel.aggregate([
       {
@@ -468,6 +573,7 @@ class service {
                 total_score: 1,
                 score: 1,
                 is_on_time: 1,
+                submissionSource: 1,
               },
             },
           ],

@@ -3,8 +3,14 @@ import { JwtInstance } from "@/lib/jwt";
 import { PermissionEnum } from "@/modules/permission/permission.enum";
 import { Router } from "express";
 import { ResultController } from "./result.controller";
+import { ExamAttemptController } from "../exam-attempt/exam-attempt.controller";
 
 const router = Router();
+router.get(
+  "/:exam_number/source-summary",
+  JwtInstance.authenticate(Object.values(ROLES)),
+  ExamAttemptController.sourceSummary
+);
 router.post(
   "/",
   JwtInstance.authenticate(Object.values(ROLES)),

@@ -1,6 +1,5 @@
 import ApiError from "@/middlewares/error";
 import { HttpStatusCode } from "@/lib/httpStatus";
-import mongoose from "mongoose";
 import { PermissionModel } from "./permission.mode";
 import { AdminModel } from "../admin/admin.model";
 import { PermissionEnum } from "./permission.enum";
@@ -17,11 +16,8 @@ class Service {
     permissions: PermissionEnum[],
     note?: string
   ) {
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
     try {
-      const user = await AdminModel.findById(userId).session(session);
+      const user = await AdminModel.findById(userId);
       if (!user) {
         throw new ApiError(HttpStatusCode.NOT_FOUND, "User not found");
       }
@@ -36,9 +32,7 @@ class Service {
       let ValidPermission = null;
 
       if (user.permissions) {
-        ValidPermission = await PermissionModel.findById(
-          user.permissions
-        ).session(session);
+        ValidPermission = await PermissionModel.findById(user.permissions);
       }
 
       if (!ValidPermission) {
@@ -49,29 +43,28 @@ class Service {
           createdBy: user._id,
         });
 
-        await newPermission.save({ session });
+        await newPermission.save();
         user.permissions = newPermission._id as any;
-        await user.save({ session });
+        await user.save();
         ValidPermission = newPermission;
       } else {
         ValidPermission.key = permissions;
         if (note) {
           ValidPermission.note = note;
         }
-        await ValidPermission.save({ session });
+        await ValidPermission.save();
       }
       user.password = undefined as any;
-      await session.commitTransaction();
       return { user, permission: ValidPermission };
     } catch (error) {
       console.error("Error in CreateAndUpdatePermissions:", error);
-      await session.abortTransaction();
+      if (error instanceof ApiError) {
+        throw error;
+      }
       throw new ApiError(
         HttpStatusCode.INTERNAL_SERVER_ERROR,
         "Failed to create/update permissions"
       );
-    } finally {
-      session.endSession();
     }
   }
 

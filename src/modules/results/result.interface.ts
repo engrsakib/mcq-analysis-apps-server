@@ -19,12 +19,27 @@ export interface IResult extends Document {
   is_on_time: boolean;
   dateTaken: Date;
   writtenExam: IwrittenExam[];
+  submissionSource?: "web" | "app";
 }
 
 export interface IProctoringEventInput {
   type: string;
   at: string;
   endedAt?: string;
+}
+
+export type SubmissionSource = "web" | "app";
+
+export interface IAttemptAnswer {
+  questionId: number;
+  questionSnapshotId?: string;
+  subject: string;
+  topicId?: string;
+  topicName?: string;
+  submittedAnswer: number | string | null;
+  status: "correct" | "wrong" | "unanswered";
+  marks: number;
+  earnedMarks: number;
 }
 
 export interface ICreateResultInput {
@@ -42,6 +57,13 @@ export interface ICreateResultInput {
   sessionStartedAt?: string;
   proctoringEvents?: IProctoringEventInput[];
   submittedOffline?: boolean;
+  answers?: Array<{
+    questionId: number;
+    selectedOption?: number | string | null;
+    submittedAnswer?: number | string | null;
+  }>;
+  source?: SubmissionSource;
+  appVersion?: string;
 }
 
 export interface IRecordProctoringEventInput {

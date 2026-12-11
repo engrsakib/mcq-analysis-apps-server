@@ -35,6 +35,10 @@ class Controller extends BaseController {
     const examNum = req.query.examNum ? Number(req.query.examNum) : undefined;
     const page = req.query.page ? Number(req.query.page) : 1;
     const limit = req.query.limit ? Number(req.query.limit) : 10;
+    const source =
+      req.query.source === "app" || req.query.source === "web"
+        ? req.query.source
+        : undefined;
     if (!examNum) {
       this.sendResponse(res, {
         statusCode: HttpStatusCode.BAD_REQUEST,
@@ -48,7 +52,8 @@ class Controller extends BaseController {
       phone,
       examNum,
       page,
-      limit
+      limit,
+      source
     );
     this.sendResponse(res, {
       statusCode: HttpStatusCode.OK,
