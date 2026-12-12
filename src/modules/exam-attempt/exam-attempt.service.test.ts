@@ -150,4 +150,67 @@ describe("exam attempt analytics", () => {
       }),
     ]);
   });
+
+  it("builds weekly activity and defensible period comparison", async () => {
+    (vi.spyOn(ExamAttemptModel, "aggregate") as any).mockImplementation(
+      async (pipeline: any[]) => {
+        if (JSON.stringify(pipeline).includes('"week"')) {
+          return [
+            {
+              _id: 0,
+              attempts: 2,
+              averageScore: 7,
+              averageAccuracy: 0.7,
+              marks: 14,
+            },
+          ] as never;
+        }
+        if (JSON.stringify(pipeline).includes('"day"')) {
+          return [
+            {
+              _id: "2026-01-01",
+              avgScore: 7,
+              attempts: 2,
+              avgCorrectRate: 0.7,
+              avgTotalScore: 10,
+            },
+          ] as never;
+        }
+        return [
+          { avgScore: 7, avgTotalScore: 10, attempts: 2, avgCorrectRate: 0.7 },
+        ] as never;
+      }
+    );
+    vi.spyOn(examAttemptService, "getPerformance").mockResolvedValue({
+      summary: {},
+      subjects: [{ subject: "বাংলা" }],
+      attempts: [{ exam_number: 7, subjectMarks: [] }],
+    } as never);
+
+    const result = await examAttemptService.getPersonalGrowth(
+      "017",
+      new Date("2026-01-01T00:00:00.000Z"),
+      new Date("2026-01-30T23:59:59.999Z")
+    );
+
+    expect(result.weeklyActivity).toEqual([
+      expect.objectContaining({
+        week: 1,
+        attempts: 2,
+        accuracy: 70,
+        marks: 14,
+      }),
+    ]);
+    expect(result.comparison).toEqual(
+      expect.objectContaining({ attemptsChange: 0, accuracyChange: 0 })
+    );
+    expect(result.subjectEvaluation).toEqual([{ subject: "বাংলা" }]);
+    expect(result.examPerformance).toEqual([
+      { exam_number: 7, subjectMarks: [] },
+    ]);
+    expect(result.rank).toBeNull();
+    expect(result.trend).toEqual(
+      expect.objectContaining({ direction: "flat", isDefensible: true })
+    );
+  });
 });

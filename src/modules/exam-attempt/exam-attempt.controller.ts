@@ -8,7 +8,7 @@ import { ADMIN_ROLE_VALUES } from "@/constants/roles";
 
 class Controller extends BaseController {
   personalGrowth = this.catchAsync(async (req: Request, res: Response) => {
-    const range = (req.query.range as string) || "last7";
+    const range = (req.query.range as string) || "last30";
     const startQuery = req.query.start as string | undefined;
     const endQuery = req.query.end as string | undefined;
 
@@ -56,7 +56,7 @@ class Controller extends BaseController {
       }
 
       const userId = req.params.id;
-      const range = (req.query.range as string) || "last7";
+      const range = (req.query.range as string) || "last30";
       const startQuery = req.query.start as string | undefined;
       const endQuery = req.query.end as string | undefined;
 

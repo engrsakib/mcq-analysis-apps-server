@@ -348,6 +348,51 @@ class ExamAttemptService {
       dateTaken: { $gte: startDate, $lte: endDate },
     };
 
+    const periodLengthMs = endDate.getTime() - startDate.getTime();
+    const previousStartDate = new Date(
+      startDate.getTime() - periodLengthMs - 1
+    );
+    const previousEndDate = new Date(startDate.getTime() - 1);
+    const weeklyActivityPipeline = [
+      { $match: match },
+      {
+        $project: {
+          week: {
+            $floor: {
+              $divide: [
+                {
+                  $dateDiff: { startDate, endDate: "$dateTaken", unit: "day" },
+                },
+                7,
+              ],
+            },
+          },
+          score: 1,
+          total_score: 1,
+          correctAnswers: 1,
+          totalQuestions: 1,
+        },
+      },
+      {
+        $group: {
+          _id: "$week",
+          attempts: { $sum: 1 },
+          averageScore: { $avg: "$score" },
+          averageAccuracy: {
+            $avg: {
+              $cond: [
+                { $gt: ["$totalQuestions", 0] },
+                { $divide: ["$correctAnswers", "$totalQuestions"] },
+                0,
+              ],
+            },
+          },
+          marks: { $sum: "$score" },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ];
+
     const timeSeriesPipeline = [
       { $match: match },
       {
@@ -400,11 +445,14 @@ class ExamAttemptService {
       },
     ];
 
-    const [timeSeriesRaw, summaryRaw] = await Promise.all([
-      // aggregate typings can be strict; cast to any to keep pipeline flexible
-      ExamAttemptModel.aggregate(timeSeriesPipeline as any),
-      ExamAttemptModel.aggregate(summaryPipeline as any),
-    ]);
+    const [timeSeriesRaw, summaryRaw, weeklyActivityRaw, currentPerformance] =
+      await Promise.all([
+        // aggregate typings can be strict; cast to any to keep pipeline flexible
+        ExamAttemptModel.aggregate(timeSeriesPipeline as any),
+        ExamAttemptModel.aggregate(summaryPipeline as any),
+        ExamAttemptModel.aggregate(weeklyActivityPipeline as any),
+        this.getPerformance(phone, startDate, endDate),
+      ]);
 
     const timeSeries = (timeSeriesRaw || []).map((r: any) => ({
       date: r._id,
@@ -433,8 +481,102 @@ class ExamAttemptService {
         Math.round((summaryData.avgCorrectRate ?? 0) * 10000) / 10000,
       professionalGrade,
     };
+    const currentAccuracy =
+      summaryData.avgTotalScore > 0
+        ? (summaryData.avgScore ?? 0) / summaryData.avgTotalScore
+        : (summaryData.avgCorrectRate ?? 0);
+    const previousSummary = await this.getPersonalGrowthSummary(
+      phone,
+      previousStartDate,
+      previousEndDate
+    );
+    const previousAccuracy =
+      previousSummary.avgTotalScore > 0
+        ? previousSummary.avgScore / previousSummary.avgTotalScore
+        : previousSummary.avgCorrectRate;
+    const weeklyActivity = (weeklyActivityRaw || []).map((row: any) => ({
+      week: Number(row._id) + 1,
+      startDate: new Date(
+        startDate.getTime() + Number(row._id) * 7 * 24 * 60 * 60 * 1000
+      ).toISOString(),
+      attempts: row.attempts ?? 0,
+      averageScore: Math.round((row.averageScore ?? 0) * 100) / 100,
+      accuracy: Math.round((row.averageAccuracy ?? 0) * 10000) / 100,
+      marks: Math.round((row.marks ?? 0) * 100) / 100,
+    }));
 
-    return { timeSeries, summary };
+    return {
+      timeSeries,
+      summary,
+      weeklyActivity,
+      comparison: {
+        currentPeriod: { startDate, endDate },
+        previousPeriod: {
+          startDate: previousStartDate,
+          endDate: previousEndDate,
+        },
+        attemptsChange: summary.totalAttempts - previousSummary.attempts,
+        averageScoreChange:
+          Math.round((summary.averageScore - previousSummary.avgScore) * 100) /
+          100,
+        accuracyChange:
+          Math.round((currentAccuracy - previousAccuracy) * 10000) / 100,
+      },
+      subjectEvaluation: currentPerformance.subjects,
+      examPerformance: currentPerformance.attempts,
+      rank: null,
+      trend: {
+        direction:
+          currentAccuracy > previousAccuracy
+            ? "up"
+            : currentAccuracy < previousAccuracy
+              ? "down"
+              : "flat",
+        percentagePoints:
+          Math.round((currentAccuracy - previousAccuracy) * 10000) / 100,
+        isDefensible: true,
+      },
+    };
+  }
+
+  private async getPersonalGrowthSummary(
+    phone: string,
+    startDate: Date,
+    endDate: Date
+  ) {
+    const rows = await ExamAttemptModel.aggregate([
+      {
+        $match: {
+          student_phone: phone,
+          dateTaken: { $gte: startDate, $lte: endDate },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          avgScore: { $avg: "$score" },
+          avgTotalScore: { $avg: "$total_score" },
+          attempts: { $sum: 1 },
+          avgCorrectRate: {
+            $avg: {
+              $cond: [
+                { $gt: ["$totalQuestions", 0] },
+                { $divide: ["$correctAnswers", "$totalQuestions"] },
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]);
+    return (
+      rows[0] ?? {
+        avgScore: 0,
+        avgTotalScore: 0,
+        attempts: 0,
+        avgCorrectRate: 0,
+      }
+    );
   }
 }
 
