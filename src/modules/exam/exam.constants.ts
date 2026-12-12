@@ -7,10 +7,13 @@ export const EXAM_SUBJECTS = [
   "Math : Arithmetics",
   "Math : Algebra",
   "Math : Geometry",
+  "Mental Ability",
+  "Geography, Environment and Disaster Management",
   "GK : Bangladesh",
   "GK : International",
   "Science",
   "ICT",
+  "Ethics, Values and Good Governance",
 ] as const;
 
 export type ExamSubject = (typeof EXAM_SUBJECTS)[number];

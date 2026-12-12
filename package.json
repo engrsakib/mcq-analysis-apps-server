@@ -32,6 +32,7 @@
     "checkly:test": "checkly test --config src/checkly.config.ts",
     "checkly:deploy": "checkly deploy --config src/checkly.config.ts",
     "migrate:question-topics": "ts-node -r tsconfig-paths/register src/scripts/backfill-question-category.ts",
+    "report:legacy-attempts": "ts-node -r tsconfig-paths/register src/scripts/report-legacy-attempts.ts",
     "seed:admin": "ts-node -r tsconfig-paths/register src/scripts/seed-admin.ts",
     "firebase:sync": "node scripts/sync-firebase-env.mjs",
     "firebase:verify": "node scripts/verify-firebase-env.mjs",

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExamAttemptModel } from "./exam-attempt.model";
 import { ExamModel } from "../exam/exam.model";
+import { ResultModel } from "../results/result.model";
 import { examAttemptService } from "./exam-attempt.service";
 
 describe("exam attempt analytics", () => {
@@ -186,6 +187,12 @@ describe("exam attempt analytics", () => {
       subjects: [{ subject: "বাংলা" }],
       attempts: [{ exam_number: 7, subjectMarks: [] }],
     } as never);
+    vi.spyOn(ResultModel, "find").mockReturnValue({
+      select: () => ({ lean: async () => [] }),
+    } as never);
+    vi.spyOn(ExamAttemptModel, "find").mockReturnValue({
+      select: () => ({ lean: async () => [] }),
+    } as never);
 
     const result = await examAttemptService.getPersonalGrowth(
       "017",
@@ -209,8 +216,102 @@ describe("exam attempt analytics", () => {
       { exam_number: 7, subjectMarks: [] },
     ]);
     expect(result.rank).toBeNull();
+    expect(result.rankTrend).toEqual({
+      currentRank: null,
+      previousRank: null,
+      delta: null,
+      direction: "unknown",
+      history: [],
+    });
     expect(result.trend).toEqual(
       expect.objectContaining({ direction: "flat", isDefensible: true })
     );
+  });
+
+  it("returns the performance overview contract with filters and chart points", async () => {
+    vi.spyOn(examAttemptService, "getPerformance").mockResolvedValue({
+      summary: { total: 2, correct: 1, wrong: 0, unanswered: 1 },
+      subjects: [
+        {
+          subject: "English",
+          topics: [{ topicName: "Grammar", total: 2 }],
+        },
+      ],
+      attempts: [
+        {
+          _id: "attempt-1",
+          exam_number: 9,
+          dateTaken: new Date("2026-01-02T00:00:00.000Z"),
+          score: 1,
+          total_score: 2,
+          totalQuestions: 2,
+          correctAnswers: 1,
+          subjectMarks: [],
+        },
+      ],
+    } as never);
+    vi.spyOn(examAttemptService as any, "getExamOptions").mockResolvedValue([
+      { examNumber: 9, title: "English Model Test" },
+    ]);
+
+    await expect(
+      examAttemptService.getPerformanceOverview(
+        "017",
+        new Date("2026-01-01T00:00:00.000Z"),
+        new Date("2026-01-30T23:59:59.999Z"),
+        9
+      )
+    ).resolves.toMatchObject({
+      filters: { examNumber: 9 },
+      examOptions: [{ examNumber: 9 }],
+      subjects: [{ subject: "English" }],
+      topics: [{ topicName: "Grammar", subject: "English" }],
+      chartPoints: [
+        {
+          attemptId: "attempt-1",
+          examNumber: 9,
+          score: 1,
+          totalScore: 2,
+          accuracy: 50,
+        },
+      ],
+    });
+  });
+
+  it("marks attempts without an answer ledger as legacy without changing scores", async () => {
+    vi.spyOn(ExamAttemptModel, "aggregate")
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never);
+    vi.spyOn(ExamAttemptModel, "find").mockReturnValue({
+      select: () => ({
+        sort: () => ({
+          limit: () => ({
+            lean: async () => [
+              {
+                _id: "legacy-1",
+                exam_number: 9,
+                score: 7,
+                attemptAnswers: [],
+              },
+            ],
+          }),
+        }),
+      }),
+    } as never);
+    vi.spyOn(ExamModel, "find").mockReturnValue({
+      select: () => ({ lean: async () => [] }),
+    } as never);
+
+    const result = await examAttemptService.getPerformance(
+      "017",
+      new Date(0),
+      new Date()
+    );
+
+    expect(result.attempts[0]).toMatchObject({
+      score: 7,
+      answerDetailsAvailable: false,
+      dataAvailability: "legacy",
+    });
   });
 });

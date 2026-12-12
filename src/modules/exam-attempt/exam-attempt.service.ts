@@ -1,6 +1,7 @@
 import { ExamAttemptModel } from "./exam-attempt.model";
 import { QuestionModel } from "../questions/questuon.model";
 import { ExamModel } from "../exam/exam.model";
+import { ResultModel } from "../results/result.model";
 import { Types } from "mongoose";
 
 class ExamAttemptService {
@@ -58,8 +59,18 @@ class ExamAttemptService {
     }));
   }
 
-  async getPerformance(phone: string, startDate: Date, endDate: Date) {
-    const rows = await this.getPerformanceRows(phone, startDate, endDate);
+  async getPerformance(
+    phone: string,
+    startDate: Date,
+    endDate: Date,
+    examNumber?: number
+  ) {
+    const rows = await this.getPerformanceRows(
+      phone,
+      startDate,
+      endDate,
+      examNumber
+    );
     const subjects = new Map<
       string,
       {
@@ -133,6 +144,7 @@ class ExamAttemptService {
     const attempts = await ExamAttemptModel.find({
       student_phone: phone,
       dateTaken: { $gte: startDate, $lte: endDate },
+      ...(examNumber === undefined ? {} : { exam_number: examNumber }),
     })
       .select(
         "_id exam_number dateTaken score total_score totalQuestions correctAnswers wrongAnswers unanswered is_on_time submissionSource"
@@ -222,6 +234,14 @@ class ExamAttemptService {
         exam_date_time: exam?.exam_date_time ?? null,
         exam_subject: exam?.subject ?? null,
         subjectMarks: marksByAttempt.get(String(attempt._id)) ?? [],
+        answerDetailsAvailable:
+          Array.isArray(attempt.attemptAnswers) &&
+          attempt.attemptAnswers.length > 0,
+        dataAvailability:
+          Array.isArray(attempt.attemptAnswers) &&
+          attempt.attemptAnswers.length > 0
+            ? "complete"
+            : "legacy",
       };
     });
     return {
@@ -240,13 +260,15 @@ class ExamAttemptService {
   private async getPerformanceRows(
     phone: string,
     startDate: Date,
-    endDate: Date
+    endDate: Date,
+    examNumber?: number
   ) {
     return ExamAttemptModel.aggregate([
       {
         $match: {
           student_phone: phone,
           dateTaken: { $gte: startDate, $lte: endDate },
+          ...(examNumber === undefined ? {} : { exam_number: examNumber }),
           attemptAnswers: { $exists: true, $ne: [] },
         },
       },
@@ -279,6 +301,76 @@ class ExamAttemptService {
       },
       { $sort: { "_id.subject": 1, "_id.topicName": 1 } },
     ]);
+  }
+
+  async getExamOptions(phone: string, startDate: Date, endDate: Date) {
+    const attempts = await ExamAttemptModel.find({
+      student_phone: phone,
+      dateTaken: { $gte: startDate, $lte: endDate },
+    })
+      .select("exam_number dateTaken")
+      .sort({ dateTaken: -1 })
+      .lean();
+    const examNumbers = Array.from(
+      new Set(attempts.map((item) => item.exam_number))
+    );
+    const exams = examNumbers.length
+      ? await ExamModel.find({ exam_number: { $in: examNumbers } })
+          .select("exam_number exam_name exam_date_time subject total_marks")
+          .lean()
+      : [];
+    const examMap = new Map(exams.map((exam: any) => [exam.exam_number, exam]));
+    return examNumbers.map((examNumber) => {
+      const exam = examMap.get(examNumber) as any;
+      return {
+        examNumber,
+        examName: exam?.exam_name ?? `Exam ${examNumber}`,
+        subject: exam?.subject ?? null,
+        examDateTime: exam?.exam_date_time ?? null,
+        totalMarks: exam?.total_marks ?? null,
+      };
+    });
+  }
+
+  async getPerformanceOverview(
+    phone: string,
+    startDate: Date,
+    endDate: Date,
+    examNumber?: number
+  ) {
+    const [performance, examOptions] = await Promise.all([
+      this.getPerformance(phone, startDate, endDate, examNumber),
+      this.getExamOptions(phone, startDate, endDate),
+    ]);
+    const chartPoints = performance.attempts
+      .slice()
+      .reverse()
+      .map((attempt: any) => ({
+        attemptId: String(attempt._id),
+        examNumber: attempt.exam_number,
+        date: attempt.dateTaken,
+        score: attempt.score ?? 0,
+        totalScore: attempt.total_score ?? 0,
+        accuracy: attempt.totalQuestions
+          ? Math.round(
+              ((attempt.correctAnswers ?? 0) / attempt.totalQuestions) * 10000
+            ) / 100
+          : 0,
+      }));
+    return {
+      filters: { startDate, endDate, examNumber: examNumber ?? null },
+      examOptions,
+      summary: performance.summary,
+      subjects: performance.subjects,
+      topics: performance.subjects.flatMap((subject: any) =>
+        subject.topics.map((topic: any) => ({
+          ...topic,
+          subject: subject.subject,
+        }))
+      ),
+      chartPoints,
+      attempts: performance.attempts,
+    };
   }
 
   async getAttemptReview(phone: string, attemptId: string) {
@@ -316,6 +408,107 @@ class ExamAttemptService {
       }),
       attemptAnswers: answerLedger,
       answerDetailsAvailable: answerLedger.length > 0,
+      dataAvailability: answerLedger.length > 0 ? "complete" : "legacy",
+    };
+  }
+
+  private async getHistoricalRankTrend(
+    phone: string,
+    currentAttempts: any[],
+    currentStartDate: Date,
+    currentEndDate: Date,
+    previousStartDate: Date,
+    previousEndDate: Date
+  ) {
+    const previousAttempts = await ExamAttemptModel.find({
+      student_phone: phone,
+      dateTaken: { $gte: previousStartDate, $lte: previousEndDate },
+    })
+      .select("exam_number dateTaken")
+      .lean();
+    const allAttempts = [...currentAttempts, ...previousAttempts];
+    const examNumbers = Array.from(
+      new Set(
+        allAttempts
+          .map((attempt) => attempt.exam_number)
+          .filter(Number.isFinite)
+      )
+    );
+    if (!examNumbers.length) {
+      return {
+        currentRank: null,
+        previousRank: null,
+        delta: null,
+        direction: "unknown",
+        history: [],
+      };
+    }
+
+    const results = await ResultModel.find({
+      exam_number: { $in: examNumbers },
+    })
+      .select("exam_number student_phone score is_cheated is_on_time dateTaken")
+      .lean();
+    const history = examNumbers.flatMap((examNumber) => {
+      const rows = results
+        .filter((row: any) => row.exam_number === examNumber)
+        .sort((a: any, b: any) => {
+          if (Boolean(a.is_cheated) !== Boolean(b.is_cheated)) {
+            return (
+              Number(Boolean(a.is_cheated)) - Number(Boolean(b.is_cheated))
+            );
+          }
+          if (Boolean(a.is_on_time) !== Boolean(b.is_on_time)) {
+            return (
+              Number(Boolean(b.is_on_time)) - Number(Boolean(a.is_on_time))
+            );
+          }
+          if (b.score !== a.score) return b.score - a.score;
+          return (
+            new Date(a.dateTaken).getTime() - new Date(b.dateTaken).getTime()
+          );
+        });
+      const student = rows.find((row: any) => row.student_phone === phone);
+      if (!student || student.is_cheated) return [];
+      const rank =
+        rows.findIndex((row: any) => row.student_phone === phone) + 1;
+      const attempt = allAttempts.find(
+        (item) => item.exam_number === examNumber
+      );
+      const date = attempt?.dateTaken ? new Date(attempt.dateTaken) : null;
+      return [
+        {
+          examNumber,
+          rank,
+          date: attempt?.dateTaken ?? null,
+          period:
+            date && date >= currentStartDate && date <= currentEndDate
+              ? "current"
+              : date && date >= previousStartDate && date <= previousEndDate
+                ? "previous"
+                : "outside",
+        },
+      ];
+    });
+    const current =
+      history.find((item) => item.period === "current")?.rank ?? null;
+    const previous =
+      history.find((item) => item.period === "previous")?.rank ?? null;
+    const delta =
+      current !== null && previous !== null ? previous - current : null;
+    return {
+      currentRank: current,
+      previousRank: previous,
+      delta,
+      direction:
+        delta === null
+          ? "unknown"
+          : delta > 0
+            ? "up"
+            : delta < 0
+              ? "down"
+              : "flat",
+      history,
     };
   }
 
@@ -505,6 +698,15 @@ class ExamAttemptService {
       marks: Math.round((row.marks ?? 0) * 100) / 100,
     }));
 
+    const rankTrend = await this.getHistoricalRankTrend(
+      phone,
+      currentPerformance.attempts,
+      startDate,
+      endDate,
+      previousStartDate,
+      previousEndDate
+    );
+
     return {
       timeSeries,
       summary,
@@ -525,6 +727,7 @@ class ExamAttemptService {
       subjectEvaluation: currentPerformance.subjects,
       examPerformance: currentPerformance.attempts,
       rank: null,
+      rankTrend,
       trend: {
         direction:
           currentAccuracy > previousAccuracy

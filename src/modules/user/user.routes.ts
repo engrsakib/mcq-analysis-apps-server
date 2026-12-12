@@ -88,7 +88,19 @@ router.get(
 );
 
 router.get(
+  "/performance/overview",
+  JwtInstance.authenticate(Object.values(ROLES)),
+  ExamAttemptController.performanceOverview
+);
+
+router.get(
   "/performance/attempts/:attemptId",
+  JwtInstance.authenticate(Object.values(ROLES)),
+  ExamAttemptController.attemptReview
+);
+
+router.get(
+  "/performance/answers/:attemptId",
   JwtInstance.authenticate(Object.values(ROLES)),
   ExamAttemptController.attemptReview
 );

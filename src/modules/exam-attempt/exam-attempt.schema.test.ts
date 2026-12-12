@@ -56,4 +56,47 @@ describe("exam attempt persistence compatibility", () => {
     expect(attempt.validateSync()).toBeUndefined();
     expect(attempt.attemptAnswers[0].submittedAnswer).toBeNull();
   });
+
+  it("preserves app source, version, and question snapshot metadata", () => {
+    const attempt = new ExamAttemptModel({
+      student_name: "App Student",
+      student_phone: "01700000001",
+      exam_number: 3,
+      attempt_number: 1,
+      is_official: false,
+      total_score: 1,
+      score: 1,
+      totalQuestions: 1,
+      correctAnswers: 1,
+      wrongAnswers: 0,
+      unanswered: 0,
+      is_cheated: false,
+      is_on_time: true,
+      dateTaken: new Date(),
+      submissionSource: "app",
+      appVersion: "3.2.1",
+      attemptAnswers: [
+        {
+          questionId: 7,
+          questionSnapshotId: "snapshot-7",
+          subject: "English",
+          topicId: "topic-7",
+          topicName: "Grammar",
+          submittedAnswer: "A",
+          status: "correct",
+          marks: 1,
+          earnedMarks: 1,
+        },
+      ],
+    });
+
+    expect(attempt.validateSync()).toBeUndefined();
+    expect(attempt.submissionSource).toBe("app");
+    expect(attempt.appVersion).toBe("3.2.1");
+    expect(attempt.attemptAnswers[0]).toMatchObject({
+      questionSnapshotId: "snapshot-7",
+      topicName: "Grammar",
+      submittedAnswer: "A",
+    });
+  });
 });

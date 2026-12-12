@@ -141,6 +141,54 @@ class Controller extends BaseController {
     });
   });
 
+  performanceOverview = this.catchAsync(async (req: Request, res: Response) => {
+    const phone = req.user?.phone_number ?? req.user?.phone;
+    if (!phone) {
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.BAD_REQUEST,
+        success: false,
+        message: "Unable to determine user phone_number from token",
+      });
+    }
+    const parsed = parsePersonalGrowthDateRange(
+      (req.query.range as string) || "last30",
+      req.query.start as string | undefined,
+      req.query.end as string | undefined
+    );
+    if (!parsed.ok) {
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.BAD_REQUEST,
+        success: false,
+        message: parsed.message,
+      });
+    }
+    const rawExamNumber = req.query.examNumber as string | undefined;
+    const examNumber =
+      rawExamNumber === undefined ? undefined : Number(rawExamNumber);
+    if (
+      examNumber !== undefined &&
+      (!Number.isInteger(examNumber) || examNumber <= 0)
+    ) {
+      return this.sendResponse(res, {
+        statusCode: HttpStatusCode.BAD_REQUEST,
+        success: false,
+        message: "examNumber must be a positive integer",
+      });
+    }
+    const data = await examAttemptService.getPerformanceOverview(
+      phone,
+      parsed.startDate,
+      parsed.endDate,
+      examNumber
+    );
+    this.sendResponse(res, {
+      statusCode: HttpStatusCode.OK,
+      success: true,
+      message: "Performance overview retrieved successfully",
+      data,
+    });
+  });
+
   attemptReview = this.catchAsync(async (req: Request, res: Response) => {
     const phone = req.user?.phone_number ?? req.user?.phone;
     if (!phone)
